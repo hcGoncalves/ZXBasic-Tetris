@@ -1,0 +1,209 @@
+10 DIM pieces(7) AS UINTEGER
+20 FOR i=1 TO 7
+30 READ pieces(i)
+40 NEXT i
+50 DATA BIN 1111000000000000, BIN 1000111000000000, BIN 1110100000000000, BIN 1100110000000000, BIN 1100011000000000, BIN 0100111000000000, BIN 0110110000000000
+55 DIM piece_size AS INTEGER : LET piece_size = 8
+
+60 DIM board(20) AS UINTEGER
+70 FOR i=1 TO 20
+80 board(i) = 0
+90 NEXT i
+
+92 PRINT "Press 'w' to start"
+94 LET k$ = INKEY$ 
+96 IF k$ <> "w" THEN GO TO 94
+97 CLS
+98 RANDOMIZE 0
+
+99 REM Draw board
+100 PLOT 127 - 5 * piece_size, 176
+110 DRAW 0, -20 * piece_size - 1
+120 DRAW 10 * piece_size + 1, 0
+130 DRAW 0, 20 * piece_size + 1
+
+139 REM Draw next piece area
+140 PLOT 170, 176
+150 DRAW 0, -4 * piece_size - 4
+160 DRAW 4 * piece_size + 4, 0
+170 DRAW 0, 4 * piece_size + 4
+180 DRAW -4 * piece_size - 4, 0
+
+200 DIM current_piece, next_piece AS UINTEGER
+201 DIM draw_piece AS UINTEGER : DIM draw_piece_x AS INTEGER : DIM draw_piece_y AS INTEGER
+202 DIM board_position_x AS UINTEGER : DIM board_position_y AS UINTEGER
+203 DIM colliding AS UBYTE
+204 DIM rotate_piece AS UINTEGER
+205 DIM py AS UBYTE : DIM px AS UBYTE : DIM b AS UBYTE
+206 DIM row AS INTEGER : DIM col AS INTEGER
+207 DIM move_down_by AS UBYTE
+
+210 LET next_piece = pieces(INT(RND*7) + 1)
+
+219 REM New piece arrival
+220 LET draw_piece = next_piece
+222 LET draw_piece_x = 172 : LET draw_piece_y = 142
+224 INVERSE 1
+226 GO SUB 1010
+228 INVERSE 0
+
+230 LET current_piece = next_piece
+232 LET next_piece = pieces(INT(RND*7) + 1)
+234 LET board_position_x = 3 : LET board_position_y = 4
+
+236 LET draw_piece = next_piece
+238 GO SUB 1010
+
+240 LET draw_piece = current_piece
+
+244 REM Piece loop
+245 LET draw_piece_x = 128 - piece_size * (5 - board_position_x)
+246 LET draw_piece_y = 176 - piece_size * board_position_y
+
+250 GO SUB 1010
+
+255 PAUSE 10
+
+256 REM Remove drawn piece
+257 INVERSE 1
+258 GO SUB 1010
+259 INVERSE 0
+
+260 LET k$ = INKEY$ 
+270 IF k$ = "r" THEN
+
+271 LET rotate_piece = current_piece
+272 GO SUB 1110
+273 LET current_piece = rotate_piece
+
+274 LET colliding = 0
+275 GO SUB 1310
+276 IF colliding = 2 THEN
+277 IF board_position_x > 5 THEN
+278 LET board_position_x = board_position_x + 1
+279 ELSE
+280 LET board_position_x = board_position_x - 1
+289 END IF
+290 ELSE
+291 IF colliding = 1 THEN
+292 LET board_position_y = board_position_y - 1
+293 END IF
+294 END IF
+
+295 LET draw_piece = current_piece
+
+300 END IF
+
+310 IF k$ = "a" THEN
+311 LET board_position_x = board_position_x - 1
+312 LET colliding = 0
+313 GO SUB 1310
+314 IF (colliding=2) THEN LET board_position_x = board_position_x + 1
+315 END IF
+
+316 IF k$ = "d" THEN
+317 LET board_position_x = board_position_x + 1
+318 LET colliding = 0
+319 GO SUB 1310
+320 IF (colliding=2) THEN LET board_position_x = board_position_x - 1
+321 END IF
+
+330 LET board_position_y = board_position_y + 1
+
+340 REM Check collision
+
+350 LET colliding = 0
+360 GO SUB 1310
+
+600 IF colliding = 1 THEN
+610 LET board_position_y = board_position_y - 1
+615 IF board_position_y < 4 THEN STOP : REM Game over
+620 FOR b = 0 TO 15
+630 IF ((current_piece >> b) BAND 1) = 1 THEN
+640 LET py = b / 4 : LET px = b BAND 3
+650 LET row = board_position_y - py : LET col = board_position_x + px
+660 LET board(row) = board(row) BOR (CAST(UINTEGER, 1) << (10 - col))
+670 END IF
+680 NEXT b
+
+690 LET draw_piece = current_piece
+695 LET draw_piece_x = 128 - piece_size * (5 - board_position_x)
+700 LET draw_piece_y = 176 - piece_size * board_position_y
+705 GO SUB 1010
+
+800 REM Check for complete lines
+805 LET move_down_by = 0
+810 FOR i=20 TO 1 STEP -1
+820 IF (board(i) = 2046) THEN
+830 LET board(i) = 0
+835 LET move_down_by = move_down_by + 1
+840 ELSE
+850 IF (move_down_by > 0) THEN LET board(i+move_down_by) = board(i)
+870 END IF
+875 NEXT i
+
+879 REM Board changed so redraw
+880 IF (move_down_by > 0) THEN
+885 FOR i=1 TO 20
+890 FOR x=0 TO 9
+895 IF ((board(i) >> (10-x)) BAND 1) = 0 THEN INVERSE 1
+
+910 PLOT 128 - piece_size * (5 - x), 176 - piece_size * i
+915 DRAW piece_size-1, 0
+920 DRAW 0, piece_size-1
+925 DRAW -piece_size+1, 0
+930 DRAW 0, -piece_size+1
+
+935 INVERSE 0
+
+940 NEXT x
+945 NEXT i
+950 END IF
+
+960 GO TO 220
+970 END IF
+
+990 GO TO 245
+
+998 STOP
+999 REM Subroutines
+1000 REM Draw a tetris piece (draw_piece, draw_piece_x, draw_piece_y)
+1010 FOR x=0 TO 15 
+1015 IF ((draw_piece >> x) BAND 1) = 1 THEN 
+1020 PLOT draw_piece_x + (x - (4 * (x/4))) * piece_size, draw_piece_y + (x/4) * piece_size
+1030 DRAW piece_size-1, 0
+1040 DRAW 0, piece_size-1
+1050 DRAW -piece_size+1, 0
+1060 DRAW 0, -piece_size+1
+1065 END IF
+1070 NEXT x
+1080 RETURN
+
+1100 REM Rotate a tetris piece anti-clockwise by 90 degrees (rotate_piece)
+1110 DIM temp_piece AS UINTEGER : LET temp_piece = 0
+1115 DIM i, r, c, new_pos AS UBYTE
+1120 FOR i=0 TO 15
+1130 IF ((rotate_piece >> i) BAND 1) = 1 THEN
+1140 LET r = INT(i / 4)
+1150 LET c = i - (4 * r)
+1160 LET new_pos = ((3 - c) * 4) + r
+1170 LET temp_piece = temp_piece BOR (CAST(UINTEGER, 1) << new_pos)
+1180 END IF
+1190 NEXT i
+1200 LET rotate_piece = temp_piece
+1210 RETURN
+
+1300 REM Is a tetris piece colliding with anything on the board (current_piece, board, colliding)
+1310 FOR b = 0 TO 15
+1320 IF ((current_piece >> b) BAND 1) = 1 THEN
+1330 LET py = b / 4 : LET px = b BAND 3
+1340 LET row = board_position_y - py : LET col = board_position_x + px
+1350 IF row > 20 THEN LET colliding = 1 : EXIT FOR
+
+1370 IF (col < 0 OR col > 9) THEN LET colliding = 2 : EXIT FOR
+
+1390 IF ((board(row) >> (10 - col)) BAND 1) = 1 THEN LET colliding = 1 : EXIT FOR
+
+1410 END IF
+1420 NEXT b
+1430 RETURN
